@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>KTO TourAPI v4.3 Dashboard</title>
+    <style>
+        :root {
+            --bg-dark: #0f172a;
+            --bg-panel: rgba(30, 41, 59, 0.7);
+            --primary: #f59e0b;
+            --text-main: #f8fafc;
+            --text-sub: #94a3b8;
+            --border: rgba(255, 255, 255, 0.1);
+        }
+
+        body {
+            margin: 0;
+            padding: 20px;
+            background-color: var(--bg-dark);
+            color: var(--text-main);
+            font-family: 'Segoe UI', sans-serif;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        header {
+            flex-shrink: 0;
+            /* Prevent shrinking */
+            margin-bottom: 20px;
+            padding: 20px;
+            background: var(--bg-panel);
+            border: 1px solid var(--primary);
+            /* Highlight border */
+            border-radius: 12px;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+            z-index: 10;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.5rem;
+            color: var(--primary);
+            margin-bottom: 15px;
+        }
+
+        .filters-container {
+            display: flex;
+            gap: 15px;
+            align-items: center;
+            background: rgba(0, 0, 0, 0.2);
+            padding: 10px;
+            border-radius: 8px;
+        }
+
+        .filter-group {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+
+        .filter-label {
+            font-size: 0.8rem;
+            color: var(--primary);
+            font-weight: bold;
+        }
+
+        select {
+            background: #1e293b;
+            border: 1px solid #475569;
+            color: white;
+            padding: 10px 15px;
+            border-radius: 6px;
+            outline: none;
+            cursor: pointer;
+            min-width: 200px;
+            font-size: 1rem;
+        }
+
+        select:hover {
+            border-color: var(--primary);
+        }
+
+        select:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .url-display {
+            margin-top: 15px;
+            font-family: monospace;
+            font-size: 0.8rem;
+            color: #64748b;
+            word-break: break-all;
+            padding: 5px;
+            background: rgba(0, 0, 0, 0.2);
+            border-radius: 4px;
+        }
+
+        #dashboard-grid {
+            flex: 1;
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+            gap: 20px;
+            overflow-y: auto;
+            padding-right: 5px;
+        }
+
+        .card {
+            background: var(--bg-panel);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            transition: transform 0.2s;
+        }
+
+        .card:hover {
+            border-color: var(--primary);
+            transform: translateY(-2px);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+        }
+
+        .card-title {
+            font-weight: bold;
+            font-size: 1.1rem;
+            color: #fff;
+            margin-bottom: 4px;
+        }
+
+        .card-subtitle {
+            font-size: 0.8rem;
+            color: var(--primary);
+        }
+
+        .card-img {
+            width: 100%;
+            height: 180px;
+            background: rgba(0, 0, 0, 0.5);
+            border-radius: 8px;
+            object-fit: cover;
+            margin-bottom: 10px;
+        }
+
+        .card-body {
+            font-size: 0.85rem;
+            color: var(--text-sub);
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 8px;
+        }
+
+        .field {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .label {
+            font-size: 0.7rem;
+            color: #64748b;
+            font-family: monospace;
+        }
+
+        .value {
+            color: #cbd5e1;
+            word-break: break-all;
+        }
+
+        .full-width {
+            grid-column: span 2;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 4px;
+        }
+
+        #pagination {
+            flex-shrink: 0;
+            padding: 15px;
+            display: flex;
+            justify-content: center;
+            gap: 5px;
+            background: var(--bg-panel);
+            border-top: 1px solid var(--border);
+        }
+
+        .page-btn {
+            background: transparent;
+            border: 1px solid var(--border);
+            color: var(--text-sub);
+            padding: 5px 10px;
+            border-radius: 6px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .page-btn:hover {
+            border-color: var(--primary);
+            color: var(--primary);
+        }
+
+        .page-btn.active {
+            background: var(--primary);
+            color: #000;
+            border-color: var(--primary);
+            font-weight: bold;
+        }
+
+        .page-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            border-color: transparent;
+        }
+    </style>
+</head>
+
+<body>
+
+    <header>
+        <h1>KR Trip Dashboard (Seoul) <span id="data-count"
+                style="font-size: 0.6em; background: var(--primary); color: #000; padding: 2px 10px; border-radius: 12px; margin-left: 10px; vertical-align: middle;">Loading...</span>
+        </h1>
+
+        <div class="filters-container">
+            <div class="filter-group">
+                <label class="filter-label">1. Sigungu (구 단위)</label>
+                <select id="sigungu-select">
+                    <option value="">전체 시군구 (Loading...)</option>
+                </select>
+            </div>
+
+            <div class="filter-group">
+                <label class="filter-label">2. Dong (동 단위 - Client Filter)</label>
+                <select id="dong-select" disabled>
+                    <option value="">전체 동 (All)</option>
+                </select>
+            </div>
+        </div>
+
+        <div class="url-display" id="url-display">Initializing...</div>
+    </header>
+
+    <div id="dashboard-grid">
+        <!-- Cards -->
+    </div>
+
+    <div id="pagination"></div>
+
+    <script>
+        const API_KEY = '48039ceb468498d341175aecd262314e666e1d930f9f6c61fd97a712baa22756';
+        const BASE_URL = 'https://apis.data.go.kr/B551011/KorService2';
+
+        const BASE_CONFIG = {
+            serviceKey: API_KEY,
+            pageNo: '1',
+            numOfRows: '10000', // Increased to fetch ALL items (Total ~7043)
+            MobileOS: 'ETC',
+            MobileApp: 'AppTest',
+            _type: 'json',
+            arrange: 'C',
+            areaCode: '1' // Fixed to Seoul
+        };
+
+        const CONTENT_TYPE_MAP = {
+            '12': '관광지',
+            '14': '문화시설',
+            '15': '축제/공연/행사',
+            '25': '여행코스',
+            '28': '레포츠',
+            '32': '숙박',
+            '38': '쇼핑',
+            '39': '음식점'
+        };
+
+        const els = {
+            sigungu: document.getElementById('sigungu-select'),
+            dong: document.getElementById('dong-select'),
+            grid: document.getElementById('dashboard-grid'),
+            urlDisplay: document.getElementById('url-display'),
+            count: document.getElementById('data-count')
+        };
+
+        // State
+        let currentItems = []; // Raw items from API
+        let allFilteredItems = []; // Items currently active (filtered or full)
+        let currentPage = 1;
+        const ITEMS_PER_PAGE = 24;
+
+        async function init() {
+            await loadSigungu();
+            loadList(); // Load all initially
+        }
+
+        function updateCount(count, total = null) {
+            if (total !== null && total !== count) {
+                els.count.textContent = `${count} / ${total} items`;
+            } else {
+                els.count.textContent = `${count} items`;
+            }
+        }
+
+        async function loadSigungu() {
+            // Fetch Sigungu codes for Seoul (areaCode=1)
+            const url = new URL(`${BASE_URL}/areaCode2`);
+            url.searchParams.append('serviceKey', API_KEY);
+            url.searchParams.append('numOfRows', '100');
+            url.searchParams.append('MobileOS', 'ETC');
+            url.searchParams.append('MobileApp', 'AppTest');
+            url.searchParams.append('_type', 'json');
+            url.searchParams.append('areaCode', '1');
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+
+                // Clear loading state
+                els.sigungu.innerHTML = '<option value="">전체 시군구 (All Districts)</option>';
+
+                if (data.response?.body?.items?.item) {
+                    const items = data.response.body.items.item;
+                    items.forEach(item => {
+                        const opt = document.createElement('option');
+                        opt.value = item.code;
+                        opt.textContent = item.name;
+                        els.sigungu.appendChild(opt);
+                    });
+                }
+            } catch (e) {
+                console.error("Failed to load sigungu", e);
+                els.sigungu.innerHTML = '<option value="">Error Loading Sigungu</option>';
+            }
+        }
+
+        async function loadList(sigunguCode = null) {
+            // Reset Dong Filter
+            els.dong.innerHTML = '<option value="">전체 동 (All)</option>';
+            els.dong.disabled = true;
+
+            const url = new URL(`${BASE_URL}/areaBasedList2`);
+
+            // Build Params
+            const params = { ...BASE_CONFIG };
+            if (sigunguCode) {
+                params.sigunguCode = sigunguCode;
+            }
+
+            Object.entries(params).forEach(([k, v]) => url.searchParams.append(k, v));
+
+            els.urlDisplay.textContent = `FETCHING: ${url.toString()}`;
+            els.grid.innerHTML = '<div style="padding:20px; font-size:1.2rem; color: #f59e0b;">Fetching Data...</div>';
+
+            try {
+                const res = await fetch(url);
+                const data = await res.json();
+
+                els.urlDisplay.textContent = `DONE: ${url.toString()}`;
+
+                if (data.response && data.response.header.resultCode === '0000') {
+                    const body = data.response.body;
+                    currentItems = body.items ? (Array.isArray(body.items.item) ? body.items.item : [body.items.item]) : [];
+
+                    // Manual Data Fixes (User Reported/Known Issues)
+                    const MANUAL_FIXES = {
+                        '2923088': '자양동', // Outstandig Common Ground
+                        '3305770': '성수동'  // Olive Young Seoul Forest
+                    };
+
+                    currentItems.forEach(item => {
+                        if (MANUAL_FIXES[item.contentid]) {
+                            item.addr2 = (item.addr2 || "") + " " + MANUAL_FIXES[item.contentid];
+                        }
+                    });
+
+                    // Populate Smart Dong Filter
+                    updateDongFilter(currentItems);
+
+                    // Update Count
+                    updateCount(currentItems.length, body.totalCount);
+
+                    // Update Count (Total)
+                    updateCount(currentItems.length, body.totalCount);
+
+                    // Initial Render (Page 1)
+                    updateItems(currentItems);
+                } else {
+                    els.grid.innerHTML = `<div style="padding:20px; color: red;">API Error: ${data.response?.header?.resultMsg}</div>`;
+                }
+            } catch (e) {
+                console.error(e);
+                els.grid.innerHTML = `<div style="padding:20px; color: red;">Error: ${e.message}</div>`;
+            }
+        }
+
+        // --- Client Side Dong Logic ---
+        function updateDongFilter(items) {
+            const dongs = new Set();
+            items.forEach(item => {
+                const addr1 = item.addr1 || "";
+                const addr2 = item.addr2 || "";
+                const fullAddr = `${addr1} ${addr2}`;
+
+                // Logic: Extract words ending in 'dong'
+                // Addr: "Seoul Gangnam-gu Yeoksam-dong" or "... (Yeoksam-dong)"
+                const parts = fullAddr.split(' ');
+                parts.forEach(p => {
+                    // Clean punctuation: remove (, ), comma, etc.
+                    let part = p.trim().replace(/[(),]/g, '');
+
+                    if (part.length > 1 && (part.endsWith('동') || part.endsWith('가'))) {
+                        // Simple heuristics to ignore 'Seoul-si', 'Gangnam-gu'
+                        if (!part.endsWith('시') && !part.endsWith('구')) {
+                            // Fix: Exclude dirty data like "110호신사동", "138양평동", "2동", "4가"
+                            // Rule: If it starts with a digit, it's likely a merged number, bujnji, or standalone suffix.
+                            // Valid Dongs like "Yeongdeungpo 4-ga" do NOT start with a digit.
+                            if (/^\d/.test(part)) {
+                                return;
+                            }
+
+                            // Fix: Exclude range/route strings (e.g. "갈림길~상계동")
+                            if (part.includes('~')) {
+                                return;
+                            }
+
+                            // Fix: Exclude merged road names (e.g. "인사동5길14관훈동")
+                            if (part.includes('길')) {
+                                return;
+                            }
+
+                            // Also exclude explicit delimiters if missed
+                            if (!part.includes('호') && !part.includes('층')) {
+                                // Fix: Exclude building blocks with English letters (e.g. "MH동", "A동", "B동")
+                                // If it contains English letters, it's a building/block name, not a region.
+                                if (/[a-zA-Z]/.test(part)) {
+                                    return;
+                                }
+
+                                // Fix: Normalize 'Dong-Ga' combinations (e.g. "성수동1가", "성수동2가" -> "성수동")
+                                // If it contains '동' and ends with '가', strip it to the '동' part.
+                                if (part.includes('동') && part.endsWith('가')) {
+                                    const dongIndex = part.indexOf('동');
+                                    part = part.substring(0, dongIndex + 1);
+                                }
+
+                                // Fix: Exclude short building identifiers (e.g. "가동", "나동")
+                                // Note: "다동" (Da-dong) is a valid Dong in Jung-gu, so we keep it.
+                                const buildingDongs = ['가동', '나동', '라동', '마동', '바동', '사동', '아동', '자동', '차동', '카동', '타동', '파동', '하동'];
+                                if (buildingDongs.includes(part)) {
+                                    return;
+                                }
+
+                                // Fix: Normalize 'Region+Number+Ga' -> 'Region+Dong' (e.g. "영등포4가" -> "영등포동")
+                                // Logic: If it ends with 'number+가' and NO '동' (e.g. "영등포4가"), replace with '동'.
+                                // Fix: Normalize 'Region+Number+Ga' -> 'Region+Dong' (e.g. "영등포4가" -> "영등포동")
+                                // Logic: If it ends with 'number+가' and NO '동' (e.g. "영등포4가"), replace with '동'.
+                                // EXCEPTION: If the region name ends with '로' (e.g. "신문로1가", "종로1가", "을지로3가"), do NOT normalize.
+                                // These are typically distinct legal areas (e.g. "Sinmunno 1-ga") and should not become "Sinmunno-dong".
+                                if (!part.includes('동') && /\d+가$/.test(part)) {
+                                    const prefix = part.replace(/\d+가$/, '');
+                                    if (!prefix.endsWith('로')) {
+                                        part = part.replace(/\d+가$/, '동');
+                                    }
+                                }
+
+                                // Fix: Exclude merged building names (e.g. "보배빌딩신사동", "현대아파트압구정동")
+                                const buildingKeywords = ['빌딩', '아파트', '빌라', '타워', '오피스텔', '맨션', '상가', '시설', '학사', '가든', '라이프', '에비뉴엘', '캐주얼', '테크노', '타임워크'];
+                                if (buildingKeywords.some(kw => part.includes(kw))) {
+                                    return;
+                                }
+
+                                // Fix: "모아엘가" case. '가' ending usually implies administrative street (Jongno 1-ga).
+                                // If it ends with '가' but the char before is NOT a digit, it's likely a building name.
+                                if (part.endsWith('가') && !/\d가$/.test(part)) {
+                                    return;
+                                }
+
+                                dongs.add(part);
+                            }
+                        }
+                    }
+                });
+            });
+
+            if (dongs.size > 0) {
+                const sorted = Array.from(dongs).sort();
+                sorted.forEach(d => {
+                    const opt = document.createElement('option');
+                    opt.value = d;
+                    opt.textContent = d;
+                    els.dong.appendChild(opt);
+                });
+                els.dong.disabled = false;
+            } else {
+                els.dong.innerHTML = '<option value="">No Dongs Found in Results</option>';
+                els.dong.disabled = true;
+            }
+        }
+
+        function filterByDong(dongName) {
+            if (!dongName) {
+                // Reset to full list
+                updateCount(currentItems.length, currentItems.length); // Assuming loaded is total for now
+                updateItems(currentItems);
+                return;
+            }
+            const filtered = currentItems.filter(item => {
+                const fullAddr = `${item.addr1 || ""} ${item.addr2 || ""}`;
+
+                // 1. Direct Match (e.g. "Yeoksam-dong")
+                if (fullAddr.includes(dongName)) return true;
+
+                // 2. Smart Match for "Region 4-ga" when "Region-dong" is selected
+                // e.g. dongName="영등포동" -> Match "영등포4가"
+                if (dongName.endsWith('동')) {
+                    const root = dongName.slice(0, -1); // "영등포"
+                    // If root is substantial (>1 char), check for "Root + Number + Ga"
+                    if (root.length > 1) {
+                        // Regex matches "영등포"+"any digits"+"가"
+                        const regex = new RegExp(root + '\\d+가');
+                        if (regex.test(fullAddr)) return true;
+                    }
+                }
+
+                return false;
+            });
+            updateCount(filtered.length, currentItems.length);
+            updateItems(filtered);
+        }
+
+        function updateItems(items) {
+            allFilteredItems = items;
+            currentPage = 1;
+            renderPage();
+        }
+
+        function renderPage() {
+            const start = (currentPage - 1) * ITEMS_PER_PAGE;
+            const end = start + ITEMS_PER_PAGE;
+            const slice = allFilteredItems.slice(start, end);
+
+            renderCards(slice, start); // Pass 'start' index for correct numbering
+            renderPagination();
+        }
+
+        function renderPagination() {
+            const container = document.getElementById('pagination');
+            container.innerHTML = '';
+
+            const totalPages = Math.ceil(allFilteredItems.length / ITEMS_PER_PAGE);
+            if (totalPages <= 1) return;
+
+            const createBtn = (text, page, isActive = false, isDisabled = false) => {
+                const btn = document.createElement('button');
+                btn.className = `page-btn ${isActive ? 'active' : ''}`;
+                btn.textContent = text;
+                btn.disabled = isDisabled;
+                btn.onclick = () => {
+                    currentPage = page;
+                    renderPage();
+                    // Optional: Scroll to top
+                    document.getElementById('dashboard-grid').scrollTop = 0;
+                };
+                return btn;
+            };
+
+            // Max visible buttons logic (Simplified for consistency)
+            // Always show First, Prev, [Window], Next, Last
+
+            container.appendChild(createBtn('<<', 1, false, currentPage === 1));
+            container.appendChild(createBtn('<', currentPage - 1, false, currentPage === 1));
+
+            let startPage = Math.max(1, currentPage - 2);
+            let endPage = Math.min(totalPages, startPage + 4);
+
+            if (endPage - startPage < 4) {
+                startPage = Math.max(1, endPage - 4);
+            }
+
+            for (let i = startPage; i <= endPage; i++) {
+                container.appendChild(createBtn(i, i, currentPage === i, false));
+            }
+
+            container.appendChild(createBtn('>', currentPage + 1, false, currentPage === totalPages));
+            container.appendChild(createBtn('>>', totalPages, false, currentPage === totalPages));
+        }
+
+        function renderCards(items, startIndex = 0) {
+            els.grid.innerHTML = '';
+
+            if (items.length === 0) {
+                els.grid.innerHTML = '<div style="padding:20px">No items returned.</div>';
+                return;
+            }
+
+            items.forEach((item, index) => {
+                const displayIndex = startIndex + index + 1; // Correct global index
+                const card = document.createElement('div');
+                card.className = 'card';
+
+                const mainFields = ['firstimage', 'firstimage2', 'title', 'addr1'];
+                const imgUrl = item.firstimage || item.firstimage2 || '';
+                const imgHtml = imgUrl ? `<img src="${imgUrl}" class="card-img" loading="lazy">` : `<div class="card-img" style="display:flex;align-items:center;justify-content:center;color:#555">No Image</div>`;
+
+                let fieldsHtml = '';
+                const displayOrder = ['addr1', 'addr2', 'tel', 'zipcode', 'mapx', 'mapy', 'cat1', 'cat2', 'cat3', 'contenttypeid', 'createdtime', 'modifiedtime', 'mlevel', 'booktour', 'cpyrhtDivCd'];
+
+                displayOrder.forEach(key => {
+                    if (item[key]) {
+                        fieldsHtml += `
+                            <div class="field ${key === 'addr1' || key === 'addr2' ? 'full-width' : ''}">
+                                <span class="label">${key.toUpperCase()}</span>
+                                <span class="value">${item[key]}</span>
+                            </div>
+                        `;
+                    }
+                });
+
+                Object.keys(item).forEach(key => {
+                    if (!mainFields.includes(key) && !displayOrder.includes(key)) {
+                        fieldsHtml += `
+                            <div class="field">
+                                <span class="label">${key.toUpperCase()}</span>
+                                <span class="value">${item[key]}</span>
+                            </div>
+                        `;
+                    }
+                });
+
+                card.innerHTML = `
+                    ${imgHtml}
+                    <div class="card-header">
+                        <div class="card-title"><span style="color:var(--primary); margin-right:5px;">#${displayIndex}</span>${item.title}</div>
+                        <div class="card-subtitle">${CONTENT_TYPE_MAP[item.contenttypeid] || item.contenttypeid}</div>
+                    </div>
+                    <div class="card-body">
+                        ${fieldsHtml}
+                    </div>
+                `;
+                els.grid.appendChild(card);
+            });
+        }
+
+        els.sigungu.addEventListener('change', (e) => loadList(e.target.value));
+        els.dong.addEventListener('change', (e) => filterByDong(e.target.value));
+
+        init();
+    </script>
+</body>
+
+</html>
